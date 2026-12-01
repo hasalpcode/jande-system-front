@@ -9,7 +9,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 import { ParametrageAcademiqueService } from '../../core/services/parametrage-academique.service';
 import { ParametrageFinancierService } from '../../core/services/parametrage-financier.service';
 import { NationaliteService } from '../../core/services/nationalite.service';
@@ -103,28 +103,44 @@ export class InscriptionsPage implements OnInit {
     });
   }
 
+  /** Chaque appel est isolé par un catchError (comme le tableau de bord) plutôt qu'un seul
+   * gros forkJoin qui échoue en bloc : sinon un unique échec (permission manquante, erreur
+   * sur une source annexe) viderait silencieusement toute la liste des étudiants, alors que
+   * les autres sources ont parfaitement répondu. */
   charger(): void {
     this.chargement.set(true);
+    let uneSourceAEchoue = false;
+    const isole = <T>(obs: import('rxjs').Observable<T>, valeurParDefaut: T) =>
+      obs.pipe(
+        catchError(() => {
+          uneSourceAEchoue = true;
+          return of(valeurParDefaut);
+        }),
+      );
     forkJoin({
-      etudiants: this.inscriptionsService.listerEtudiants(),
-      inscriptions: this.inscriptionsService.listerInscriptions(),
-      classes: this.parcoursService.listerClasses(),
-      annees: this.academique.listerAnnees(),
-      nationalites: this.nationaliteService.listerPourAdmin(),
-      engagements: this.financier.listerEngagements(),
-      niveaux: this.academique.listerNiveaux(),
-    }).subscribe({
-      next: (r) => {
-        this.etudiants.set(r.etudiants);
-        this.inscriptions.set(r.inscriptions);
-        this.classes.set(r.classes);
-        this.annees.set(r.annees);
-        this.nationalites.set(r.nationalites);
-        this.engagements.set(r.engagements);
-        this.niveaux.set(r.niveaux);
-        this.chargement.set(false);
-      },
-      error: () => this.chargement.set(false),
+      etudiants: isole(this.inscriptionsService.listerEtudiants(), []),
+      inscriptions: isole(this.inscriptionsService.listerInscriptions(), []),
+      classes: isole(this.parcoursService.listerClasses(), []),
+      annees: isole(this.academique.listerAnnees(), []),
+      nationalites: isole(this.nationaliteService.listerPourAdmin(), []),
+      engagements: isole(this.financier.listerEngagements(), []),
+      niveaux: isole(this.academique.listerNiveaux(), []),
+    }).subscribe((r) => {
+      this.etudiants.set(r.etudiants);
+      this.inscriptions.set(r.inscriptions);
+      this.classes.set(r.classes);
+      this.annees.set(r.annees);
+      this.nationalites.set(r.nationalites);
+      this.engagements.set(r.engagements);
+      this.niveaux.set(r.niveaux);
+      this.chargement.set(false);
+      if (uneSourceAEchoue) {
+        this.snackBar.open(
+          'Certaines données (classes, années, engagements...) sont indisponibles - la liste affichée peut être incomplète.',
+          'OK',
+          { duration: 6000 },
+        );
+      }
     });
   }
 
