@@ -143,7 +143,7 @@ export class Dashboard implements OnInit {
 
     forkJoin({
       etudiants: this.inscriptionsService.listerEtudiants().pipe(catchError(() => of([]))),
-      formulaires: this.inscriptionsService.listerFormulaires().pipe(catchError(() => of([]))),
+      inscriptions: this.inscriptionsService.listerInscriptions().pipe(catchError(() => of([]))),
       utilisateurs: this.utilisateurService.lister().pipe(catchError(() => of([]))),
       classes: this.parcoursService.listerClasses().pipe(catchError(() => of([]))),
       paiements: this.paiementsService.lister().pipe(catchError(() => of([]))),
@@ -152,7 +152,7 @@ export class Dashboard implements OnInit {
       nationalites: this.nationaliteService.listerPourAdmin().pipe(catchError(() => of([]))),
       professeurs: this.coursService.listerProfesseurs().pipe(catchError(() => of([]))),
       filieres: this.academiqueService.listerFilieres().pipe(catchError(() => of([]))),
-    }).subscribe(({ etudiants, formulaires, utilisateurs, classes, paiements, nationalites, professeurs, filieres }) => {
+    }).subscribe(({ etudiants, inscriptions, utilisateurs, classes, paiements, nationalites, professeurs, filieres }) => {
       const maintenant = new Date();
       const totalEncaisse = paiements.reduce((total, p) => total + Number(p.montant), 0);
       const encaisseCeMois = paiements
@@ -161,7 +161,6 @@ export class Dashboard implements OnInit {
           return d.getMonth() === maintenant.getMonth() && d.getFullYear() === maintenant.getFullYear();
         })
         .reduce((total, p) => total + Number(p.montant), 0);
-      const nbAdmis = formulaires.filter((f) => f.statut === 'ACCEPTE').length;
       const nbNationalitesUtilisees = new Set(etudiants.map((e) => e.nationaliteCode).filter(Boolean)).size;
 
       const tuiles: StatTile[] = [];
@@ -173,8 +172,8 @@ export class Dashboard implements OnInit {
       }
       if (this.authService.hasPermission('INSCRIPTIONS')) {
         tuiles.push(
-          { label: 'Étudiants admis', value: `${nbAdmis}`, icon: 'how_to_reg', color: 'var(--module-inscriptions)' },
-          { label: 'Étudiants inscrits', value: `${etudiants.length}`, icon: 'groups', color: 'var(--module-parcours)' },
+          { label: 'Étudiants admis', value: `${etudiants.length}`, icon: 'how_to_reg', color: 'var(--module-inscriptions)' },
+          { label: 'Étudiants inscrits', value: `${inscriptions.length}`, icon: 'groups', color: 'var(--module-parcours)' },
         );
       }
       if (this.authService.hasPermission('COURS')) {
